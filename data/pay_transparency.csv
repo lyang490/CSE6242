@@ -1,0 +1,133 @@
+ats,primary_dept,total_postings,with_salary,salary_pct
+ashby,Administration & Leadership,1425,296,20.8
+ashby,Construction & Skilled Trades,107,93,86.9
+ashby,Consulting & Professional Services,103,47,45.6
+ashby,Customer Service & Success,1692,736,43.5
+ashby,"Data, Analytics & AI",1946,356,18.3
+ashby,Design & Creative,639,261,40.8
+ashby,Education & Training,456,294,64.5
+ashby,Engineering,12433,4670,37.6
+ashby,Finance & Accounting,1139,409,35.9
+ashby,Healthcare & Clinical,2094,1372,65.5
+ashby,Human Resources,1413,657,46.5
+ashby,Information Technology,2043,648,31.7
+ashby,Insurance & Claims,101,54,53.5
+ashby,"Legal, Risk & Compliance",636,195,30.7
+ashby,Manufacturing & Production,692,333,48.1
+ashby,Marketing & Communications,3356,1323,39.4
+ashby,Operations & Strategy,4918,1608,32.7
+ashby,Other,332,134,40.4
+ashby,Product Management,3458,947,27.4
+ashby,Project & Program Management,145,14,9.7
+ashby,Quality Assurance,74,6,8.1
+ashby,Research & Development,1243,442,35.6
+ashby,Retail & Hospitality,335,215,64.2
+ashby,Sales & Business Development,8639,4098,47.4
+ashby,Security & Safety,246,69,28.0
+ashby,Supply Chain & Logistics,208,51,24.5
+ashby,Unclassified,3528,1250,35.4
+bamboohr,Administration & Leadership,513,124,24.2
+bamboohr,Construction & Skilled Trades,247,54,21.9
+bamboohr,Consulting & Professional Services,60,2,3.3
+bamboohr,Customer Service & Success,350,85,24.3
+bamboohr,"Data, Analytics & AI",115,17,14.8
+bamboohr,Design & Creative,197,38,19.3
+bamboohr,Education & Training,357,92,25.8
+bamboohr,Engineering,932,142,15.2
+bamboohr,Finance & Accounting,559,90,16.1
+bamboohr,Healthcare & Clinical,835,301,36.0
+bamboohr,Human Resources,390,50,12.8
+bamboohr,Information Technology,449,61,13.6
+bamboohr,Insurance & Claims,9,3,33.3
+bamboohr,"Legal, Risk & Compliance",199,48,24.1
+bamboohr,Manufacturing & Production,303,51,16.8
+bamboohr,Marketing & Communications,520,113,21.7
+bamboohr,Operations & Strategy,2318,560,24.2
+bamboohr,Other,2330,480,20.6
+bamboohr,Product Management,217,32,14.7
+bamboohr,Project & Program Management,261,101,38.7
+bamboohr,Quality Assurance,72,14,19.4
+bamboohr,Research & Development,214,54,25.2
+bamboohr,Retail & Hospitality,319,82,25.7
+bamboohr,Sales & Business Development,1315,317,24.1
+bamboohr,Security & Safety,69,11,15.9
+bamboohr,Supply Chain & Logistics,327,72,22.0
+bamboohr,Unclassified,5599,1303,23.3
+breezy,Administration & Leadership,268,31,11.6
+breezy,Construction & Skilled Trades,427,266,62.3
+breezy,Consulting & Professional Services,11,0,0.0
+breezy,Customer Service & Success,212,107,50.5
+breezy,"Data, Analytics & AI",141,21,14.9
+breezy,Design & Creative,87,17,19.5
+breezy,Education & Training,422,319,75.6
+breezy,Engineering,535,142,26.5
+breezy,Finance & Accounting,206,27,13.1
+breezy,Healthcare & Clinical,1116,733,65.7
+breezy,Human Resources,271,74,27.3
+breezy,Information Technology,289,38,13.1
+breezy,Insurance & Claims,22,1,4.5
+breezy,"Legal, Risk & Compliance",158,61,38.6
+breezy,Manufacturing & Production,362,134,37.0
+breezy,Marketing & Communications,275,61,22.2
+breezy,Operations & Strategy,1025,330,32.2
+breezy,Other,14038,7762,55.3
+breezy,Product Management,83,13,15.7
+breezy,Project & Program Management,89,26,29.2
+breezy,Quality Assurance,38,12,31.6
+breezy,Research & Development,154,21,13.6
+breezy,Retail & Hospitality,961,122,12.7
+breezy,Sales & Business Development,639,210,32.9
+breezy,Security & Safety,45,17,37.8
+breezy,Supply Chain & Logistics,133,23,17.3
+breezy,Unclassified,4273,1176,27.5
+comeet,Administration & Leadership,18,8,44.4
+comeet,Customer Service & Success,62,24,38.7
+comeet,"Data, Analytics & AI",26,4,15.4
+comeet,Design & Creative,6,2,33.3
+comeet,Engineering,105,20,19.0
+comeet,Finance & Accounting,62,14,22.6
+comeet,Healthcare & Clinical,7,1,14.3
+comeet,Human Resources,32,9,28.1
+comeet,Information Technology,62,9,14.5
+comeet,Insurance & Claims,8,8,100.0
+comeet,"Legal, Risk & Compliance",35,9,25.7
+comeet,Manufacturing & Production,6,0,0.0
+comeet,Marketing & Communications,61,24,39.3
+comeet,Operations & Strategy,168,81,48.2
+comeet,Other,100,73,73.0
+comeet,Product Management,56,20,35.7
+comeet,Project & Program Management,16,2,12.5
+comeet,Quality Assurance,6,0,0.0
+comeet,Research & Development,90,21,23.3
+comeet,Sales & Business Development,292,135,46.2
+comeet,Security & Safety,8,1,12.5
+comeet,Supply Chain & Logistics,4,2,50.0
+comeet,Unclassified,148,45,30.4
+cornerstone,Other,29413,1063,3.6
+crelate,Administration & Leadership,114,37,32.5
+crelate,Construction & Skilled Trades,534,306,57.3
+crelate,Consulting & Professional Services,37,7,18.9
+crelate,Customer Service & Success,92,41,44.6
+crelate,"Data, Analytics & AI",79,17,21.5
+crelate,Design & Creative,74,38,51.4
+crelate,Education & Training,165,146,88.5
+crelate,Engineering,530,315,59.4
+crelate,Finance & Accounting,338,140,41.4
+crelate,Healthcare & Clinical,1513,1014,67.0
+crelate,Human Resources,93,41,44.1
+crelate,Information Technology,144,56,38.9
+crelate,Insurance & Claims,46,34,73.9
+crelate,"Legal, Risk & Compliance",151,30,19.9
+crelate,Manufacturing & Production,402,278,69.2
+crelate,Marketing & Communications,97,72,74.2
+crelate,Operations & Strategy,206,118,57.3
+crelate,Other,8024,2988,37.2
+crelate,Product Management,67,57,85.1
+crelate,Project & Program Management,241,197,81.7
+crelate,Quality Assurance,72,59,81.9
+crelate,Research & Development,32,25,78.1
+crelate,Retail & Hospitality,25,14,56.0
+crelate,Sales & Business Development,328,185,56.4
+crelate,Security & Safety,49,40,81.6
+crelate,Supply Chain & Logistics,135,88,65.2
+crelate,Unclassified,1131,530,46.9
