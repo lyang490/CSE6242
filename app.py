@@ -43,6 +43,15 @@ BOILERPLATE_TERMS = {
     "degree", "bachelor", "master", "phd", "equivalent", "high", "school",
 }
 
+BOILERPLATE_TERMS.update({
+    "senior", "sr", "staff", "principal", "lead", "head", "director",
+    "manager", "vp", "chief", "founding", "junior", "jr", "intern",
+    "associate", "coordinator", "specialist", "representative", "engineer",
+    "developer", "analyst", "consultant", "architect", "executive",
+    "interview", "hiring", "candidate", "candidates", "apply", "application",
+    "bar", "ve",
+})
+
 # ==========================================
 # LOAD PRE-COMPUTED ASSETS (Cached)
 # ==========================================
@@ -222,6 +231,14 @@ if "role_level" in filtered_df.columns:
     if selected_role_levels:
         filtered_df = filtered_df[filtered_df["role_level"].isin(selected_role_levels)]
 
+if "primary_dept" in filtered_df.columns:
+    depts = sorted(filtered_df["primary_dept"].dropna().unique().tolist())
+    selected_depts = st.sidebar.multiselect(
+        "Primary Department:", options=depts, default=[], placeholder="All departments"
+    )
+    if selected_depts:
+        filtered_df = filtered_df[filtered_df["primary_dept"].isin(selected_depts)]
+
 if "experience_years" in filtered_df.columns:
     exp_series = pd.to_numeric(filtered_df["experience_years"], errors="coerce")
     valid_exp = exp_series.dropna()
@@ -335,11 +352,7 @@ target_df = (
     else filtered_df[filtered_df["cluster_label"] == target_scope]
 )
 
-# Choose richest available skill text column
-skill_text_col = next(
-    (c for c in ["skill_content", "processed_text", "clean_title", "title"] if c in target_df.columns),
-    "title",
-)
+skill_text_col = "skill_content" if "skill_content" in target_df.columns else "clean_title"
 lift_df = compute_salary_lift(
     texts=tuple(target_df[skill_text_col].fillna("").astype(str).tolist()),
     salaries=tuple(target_df["annual_salary"].astype(float).tolist()),
