@@ -6,6 +6,7 @@ import joblib
 import plotly.express as px
 import plotly.graph_objects as go
 from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
 
 # ==========================================
 # PAGE CONFIGURATION
@@ -58,6 +59,7 @@ HIGHLIGHT_ACCENT = "#D97706"
 CARD_BG = "#FFFFFF"
 GRID_COLOR = "rgba(100, 116, 139, 0.16)"
 
+
 def style_chart(fig, height=410, show_legend=True):
     fig.update_layout(
         height=height,
@@ -71,6 +73,67 @@ def style_chart(fig, height=410, show_legend=True):
         yaxis=dict(gridcolor=GRID_COLOR, zerolinecolor=GRID_COLOR),
     )
     return fig
+
+
+def natural_cluster_sort_key(label: str):
+    match = re.search(r"(\d+)", str(label))
+    return (0, int(match.group(1)), str(label)) if match else (1, 0, str(label))
+
+
+@st.cache_resource
+def get_cluster_tfidf_index(_df: pd.DataFrame, _tfidf):
+    id_label_df = (
+        _df[["cluster_id", "cluster_label"]]
+        .dropna(subset=["cluster_id", "cluster_label"])
+        .drop_duplicates(subset=["cluster_id"])
+        .sort_values("cluster_id")
+    )
+    cluster_ids = id_label_df["cluster_id"].astype(int).tolist()
+    id_to_label = dict(
+        zip(cluster_ids, id_label_df["cluster_label"].astype(str).tolist())
+    )
+
+    text_col = "skill_content" if "skill_content" in _df.columns else "clean_title"
+    sample_df = _df if len(_df) <= 80_000 else _df.sample(n=80_000, random_state=42)
+    X = _tfidf.transform(sample_df[text_col].fillna("").astype(str).tolist())
+    row_cids = sample_df["cluster_id"].to_numpy()
+
+    centers = np.vstack([
+        X[row_cids == cid].mean(axis=0).A1
+        if np.any(row_cids == cid)
+        else np.zeros(_tfidf.max_features or X.shape[1], dtype=np.float32)
+        for cid in cluster_ids
+    ])
+    return centers, id_to_label
+
+
+def find_closest_cluster_tfidf(
+    user_skills_text: str,
+    tfidf_vectorizer,
+    cluster_centers: np.ndarray,
+    id_to_label: dict[int, str],
+) -> tuple[str | None, float]:
+    if not user_skills_text or not user_skills_text.strip():
+        return None, 0.0
+
+    user_vec = tfidf_vectorizer.transform([user_skills_text])
+    if user_vec.nnz == 0:
+        return None, 0.0
+
+    sims = cosine_similarity(user_vec, cluster_centers)[0]
+    best_idx = int(np.argmax(sims))
+    ordered_ids = sorted(id_to_label.keys())
+    best_cid = ordered_ids[best_idx]
+    return id_to_label[best_cid], float(sims[best_idx])
+
+@st.cache_data(show_spinner=False)
+def project_user_skills(user_skills_text: str, _tfidf, _pca) -> tuple[float, float, bool]:
+    if not user_skills_text or not user_skills_text.strip():
+        return 0.0, 0.0, False
+    vec = _tfidf.transform([user_skills_text])
+    has_hit = bool(vec.nnz > 0)
+    coords = _pca.transform(vec.toarray())
+    return float(coords[0, 0]), float(coords[0, 1]), has_hit
 
 # --- Link to README ---
 GITHUB_README_URL = "https://github.com/lyang490/CSE6242#readme"
@@ -113,6 +176,12 @@ BOILERPLATE_TERMS.update({
     "developer", "analyst", "consultant", "architect", "executive",
     "interview", "hiring", "candidate", "candidates", "apply", "application",
     "bar", "ve",
+    # Screening, compliance, credentials, and non-skill prose terms
+    "background", "check", "clearance", "fingerprint", "accredited",
+    "program", "department", "license", "licensed", "certified",
+    "certification", "compliance", "preferred", "psychologist", "school",
+    "degree", "asha", "ccc", "slp", "competence", "certificate",
+    "discriminate", "discrimination", "solely", "velocity", "europe",
 })
 
 
@@ -122,7 +191,19 @@ BOILERPLATE_TERMS.update({
 @st.cache_resource
 def load_assets():
     df = pd.read_parquet("data/dashboard_data.parquet")
+    if "publish_date" in df.columns:
+        df["publish_date"] = pd.to_datetime(df["publish_date"], errors="coerce")
+
     skills_df = pd.read_csv("data/skills_table.csv")
+    if "Cluster Label" in skills_df.columns:
+        skills_df = skills_df.copy()
+        skills_df["_sort"] = skills_df["Cluster Label"].map(natural_cluster_sort_key)
+        skills_df = (
+            skills_df.sort_values("_sort", ascending=True)
+            .drop(columns=["_sort"])
+            .reset_index(drop=True)
+        )
+
     tfidf = joblib.load("models/tfidf_model.joblib")
     pca = joblib.load("models/pca_model.joblib")
     return df, skills_df, tfidf, pca
@@ -143,16 +224,12 @@ def parse_user_skill_tokens(text: str) -> set[str]:
     return tokens
 
 
-def natural_cluster_sort_key(label: str):
-    match = re.search(r"(\d+)", str(label))
-    return (0, int(match.group(1)), str(label)) if match else (1, 0, str(label))
-
-
 @st.cache_data(show_spinner=False)
 def compute_salary_lift(
     texts: tuple[str, ...],
     salaries: tuple[float, ...],
     user_skills_text: str,
+    boilerplate: frozenset[str] = frozenset(BOILERPLATE_TERMS),
     min_postings: int = 25,
     top_k: int = 12,
 ) -> pd.DataFrame:
@@ -171,8 +248,8 @@ def compute_salary_lift(
     vec = CountVectorizer(
         ngram_range=(1, 2),
         stop_words="english",
-        min_df=max(5, int(n_total * 0.01)),
-        max_features=600,
+        min_df=max(min_postings, int(n_total * 0.003)),
+        max_features=1500,
         token_pattern=r"(?u)\b[a-zA-Z][a-zA-Z0-9+#.-]{1,}\b",
     )
     try:
@@ -186,7 +263,7 @@ def compute_salary_lift(
     rows = []
     for idx, term in enumerate(vocab):
         parts = term.split()
-        if all(p in BOILERPLATE_TERMS for p in parts):
+        if all(p in boilerplate for p in parts):
             continue
         if term in user_tokens or any(p in user_tokens for p in parts if len(p) > 2):
             continue
@@ -231,6 +308,25 @@ def compute_salary_lift(
         .reset_index(drop=True)
     )
 
+@st.cache_data(show_spinner=False)
+def cached_salary_lift_for_pool(
+    pool_signature: tuple,
+    texts: tuple[str, ...],
+    salaries: tuple[float, ...],
+    user_skills_text: str,
+    boilerplate: frozenset[str],
+    min_postings: int,
+    top_k: int = 12,
+) -> pd.DataFrame:
+    _ = pool_signature
+    return compute_salary_lift(
+        texts=texts,
+        salaries=salaries,
+        user_skills_text=user_skills_text,
+        boilerplate=boilerplate,
+        min_postings=min_postings,
+        top_k=top_k,
+    )
 
 # ==========================================
 # SIDEBAR: USER PROFILE & FILTERS
@@ -359,21 +455,33 @@ sorted_clusters = sorted(
 # ==========================================
 # USER PROJECTION & TARGET CLUSTER SELECTION
 # ==========================================
-user_vector = tfidf.transform([user_skills_input])
-user_2d = pca.transform(user_vector.toarray())
-ux, uy = float(user_2d[0, 0]), float(user_2d[0, 1])
+ux, uy, has_vocab_hit = project_user_skills(user_skills_input, tfidf, pca)
 
-dists = np.hypot(
-    filtered_df["pca_x"].to_numpy() - ux,
-    filtered_df["pca_y"].to_numpy() - uy,
+if not has_vocab_hit and user_skills_input.strip():
+    st.caption(
+        "None of your entered terms matched the indexed vocabulary—try adding common tools or skills (e.g., `sql`, `python`, `power bi`, `aws`)."
+    )
+
+cluster_centers, id_to_label = get_cluster_tfidf_index(df, tfidf)
+tfidf_cluster, best_sim = find_closest_cluster_tfidf(
+    user_skills_input, tfidf, cluster_centers, id_to_label
 )
-k = min(50, len(filtered_df))
-nearest_idx = np.argpartition(dists, k - 1)[:k]
-nearest_neighbors = filtered_df.iloc[nearest_idx]
 
-neighbor_counts = nearest_neighbors["cluster_label"].value_counts()
-nearest_cluster = neighbor_counts.index[0]
-nearest_share = neighbor_counts.iloc[0] / k * 100
+if tfidf_cluster is not None and tfidf_cluster in sorted_clusters:
+    nearest_cluster = tfidf_cluster
+    nearest_share = (filtered_df["cluster_label"] == nearest_cluster).mean() * 100.0
+    nearest_caption = f"Cosine sim: {best_sim:.2f} · {nearest_share:.0f}% of pool"
+else:
+    dists = np.hypot(
+        filtered_df["pca_x"].to_numpy() - ux,
+        filtered_df["pca_y"].to_numpy() - uy,
+    )
+    k = min(50, len(filtered_df))
+    nearest_idx = np.argpartition(dists, k - 1)[:k]
+    neighbor_counts = filtered_df.iloc[nearest_idx]["cluster_label"].value_counts()
+    nearest_cluster = neighbor_counts.index[0]
+    nearest_share = neighbor_counts.iloc[0] / k * 100
+    nearest_caption = f"{nearest_share:.0f}% of {k} nearest 2D postings"
 
 clean_sal_df = filtered_df[
     (filtered_df["annual_salary"] >= 15_000) & (filtered_df["annual_salary"] <= 1_000_000)
@@ -396,7 +504,7 @@ default_target_idx = (
     else 0
 )
 
-top_bar_l, top_bar_r = st.columns([2, 1])
+top_bar_l, top_bar_r = st.columns(2)
 with top_bar_l:
     with st.container(border=True):
         target_scope = st.selectbox(
@@ -410,9 +518,10 @@ with top_bar_r:
         st.metric(
             "Closest Cluster to Your Skills",
             nearest_cluster,
-            delta=f"{nearest_share:.0f}% of {k} nearest postings",
+            delta=nearest_caption,
+            delta_color="off",
         )
-
+        
 target_df = (
     filtered_df
     if target_scope == "All Filtered Postings"
@@ -420,10 +529,23 @@ target_df = (
 )
 
 skill_text_col = "skill_content" if "skill_content" in target_df.columns else "clean_title"
-lift_df = compute_salary_lift(
-    texts=tuple(target_df[skill_text_col].fillna("").astype(str).tolist()),
-    salaries=tuple(target_df["annual_salary"].astype(float).tolist()),
+target_texts_series = target_df[skill_text_col].fillna("").astype(str)
+target_sal_series = pd.to_numeric(target_df["annual_salary"], errors="coerce")
+
+pool_signature = (
+    target_scope,
+    len(target_df),
+    int(target_sal_series.notna().sum()),
+    round(float(target_sal_series.dropna().sum()), 2) if target_sal_series.notna().any() else 0.0,
+    int(pd.util.hash_pandas_object(target_texts_series, index=False).sum()),
+)
+
+lift_df = cached_salary_lift_for_pool(
+    pool_signature=pool_signature,
+    texts=tuple(target_texts_series.tolist()),
+    salaries=tuple(target_sal_series.fillna(np.nan).astype(float).tolist()),
     user_skills_text=user_skills_input,
+    boilerplate=frozenset(BOILERPLATE_TERMS),
     min_postings=min_skill_n,
     top_k=12,
 )
@@ -472,7 +594,8 @@ with r1_left:
     with st.container(border=True):
         st.subheader("Median Salary Lift from Missing Skills")
         st.caption(
-            "Placeholder"
+            "Compares the median salary of target-pool postings mentioning each missing skill against postings without it. "
+            "Longer bars indicate a stronger pay premium; darker teal reflects higher market demand."
         )
         if not lift_df.empty and (lift_df["Salary Lift ($)"] <= 0).all():
             st.caption(
@@ -509,7 +632,8 @@ with r1_right:
     with st.container(border=True):
         st.subheader("Upskilling Actionables Table")
         st.caption(
-            "Placeholder"
+            "Ranked breakdown of your top missing skills in the selected pool. "
+            "Compare Demand (%) and Postings (n) against Median With vs. Median Without to weigh reach versus pay lift."
         )
         if not lift_df.empty:
             display_lift = lift_df.copy()
@@ -539,10 +663,18 @@ with r2_left:
     with st.container(border=True):
         st.subheader("Skill Neighborhood & Your Position")
         st.caption(
-            "Placeholder"
+            "2D PCA projection of job postings grouped into K-Means skill clusters. "
+            "The star marks where your entered skills project, proximity to a cluster signals strong skill alignment."
         )
+        max_scatter_pts = 25_000
+        if len(filtered_df) > max_scatter_pts:
+            scatter_df = filtered_df.sample(n=max_scatter_pts, random_state=42)
+            st.caption(f"Showing a representative sample of {max_scatter_pts:,} of {len(filtered_df):,} postings for faster rendering.")
+        else:
+            scatter_df = filtered_df
+
         fig_scatter = px.scatter(
-            filtered_df,
+            scatter_df,
             x="pca_x",
             y="pca_y",
             color="cluster_label",
@@ -593,7 +725,8 @@ with r2_right:
     with st.container(border=True):
         st.subheader("Salary Lift vs. Market Demand")
         st.caption(
-            "Placeholder"
+            "Maps each missing skill's share of target postings (x-axis) against its median salary lift (y-axis). "
+            "Skills toward the upper-right offer both broad employer demand and meaningful pay upside."
         )
         if not lift_df.empty:
             fig_quad = px.scatter(
@@ -626,7 +759,8 @@ with r3_left:
     with st.container(border=True):
         st.subheader(r"Compensation Bands (Outlier-Trimmed \$15k–\$1M)")
         st.caption(
-            "Placeholder"
+            "Shows the 2nd–98th percentile salary distribution by cluster (box = 25th–75th percentile, line = median). "
+            "Compare box positions and widths to spot higher-paying skill neighborhoods."
         )
         sal_trimmed = filtered_df[
             (filtered_df["annual_salary"] >= 15_000) & (filtered_df["annual_salary"] <= 1_000_000)
@@ -656,12 +790,17 @@ with r3_right:
     with st.container(border=True):
         st.subheader("Weekly Hiring Velocity by Skill Clusters")
         st.caption(
-            "Placeholder"
+            "Tracks weekly posting counts over time for each cluster under your active filters. "
+            "Use this trend to see whether hiring activity in a skill group is rising, flat, or pulling back."
         )
-        time_df = filtered_df.dropna(subset=["publish_date"]).copy()
+        time_df = filtered_df.dropna(subset=["publish_date"])
         if not time_df.empty:
-            time_df["week"] = time_df["publish_date"].dt.to_period("W").apply(lambda r: r.start_time)
-            weekly_counts = time_df.groupby(["week", "cluster_label"]).size().reset_index(name="count")
+            weeks = time_df["publish_date"].dt.to_period("W").dt.start_time
+            weekly_counts = (
+                time_df.groupby([weeks.rename("week"), "cluster_label"], observed=False)
+                .size()
+                .reset_index(name="count")
+            )
             fig_vel = px.line(
                 weekly_counts,
                 x="week",
@@ -682,17 +821,10 @@ with r3_right:
 with st.container(border=True):
     st.subheader("Cluster Skill Reference")
     st.caption(
-        "Placeholder"
-    )
-    ordered_skills_df = skills_df.copy()
-    ordered_skills_df["_sort_key"] = ordered_skills_df["Cluster Label"].map(natural_cluster_sort_key)
-    ordered_skills_df = (
-        ordered_skills_df.sort_values("_sort_key", ascending=True)
-        .drop(columns=["_sort_key"])
-        .reset_index(drop=True)
+        "Summarizes the top defining terms for each K-Means cluster to help translate cluster numbers into role domains."
     )
     st.dataframe(
-        ordered_skills_df[["Cluster Label", "Top Skills"]],
+        skills_df[["Cluster Label", "Top Skills"]],
         use_container_width=True,
         hide_index=True,
     )
