@@ -61,8 +61,9 @@ transparency_df = (
 )
 transparency_df['salary_pct'] = (transparency_df['with_salary'] / transparency_df['total_postings'] * 100).round(1)
 
-# Filter to rows with non-null salary (~45k rows)
-df = df_raw[df_raw['has_salary']].copy()
+# Filter to rows with non-null salary
+# df = df_raw[df_raw['has_salary']].copy()
+df = df_raw.copy()
 del df_raw  # Free memory immediately
 print(f"Rows with non-null salary: {len(df):,}")
 

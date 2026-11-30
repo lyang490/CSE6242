@@ -11,13 +11,76 @@ from sklearn.feature_extraction.text import CountVectorizer
 # PAGE CONFIGURATION
 # ==========================================
 st.set_page_config(
-    page_title="CSE 6242: SkillScape — Salary Lift & Upskilling",
+    page_title="CSE 6242: Analysis of Skills in an Evolving Occupational Landscape",
     layout="wide",
 )
-st.title("SkillScape: Salary Lift & Skill Gap Actionables")
+
 st.markdown(
-    "Map your current skill set, pinpoint high-value skill gaps, and quantify potential "
-    "median salary lifts across filtered job postings."
+    """
+    <style>
+    div[data-testid="stLayoutWrapper"] > div[data-testid="stVerticalBlock"] {
+        background-color: #FFFFFF !important;
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"],
+    div[data-testid="stVerticalBlockBorderWrapper"] > div {
+        background-color: #FFFFFF !important;
+    }
+
+    /* Make bordered cards inside horizontal rows stretch to match row height */
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"],
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"] > div[data-testid="stLayoutWrapper"],
+    div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"] > div[data-testid="stLayoutWrapper"] > div[data-testid="stVerticalBlock"] {
+        height: 100%;
+    }
+
+    /* Keep metric cards clean and uniform */
+    div[data-testid="stMetric"] {
+        min-height: 92px;
+        justify-content: center;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+# --- Color Palette & Chart Styling ---
+CLUSTER_PALETTE = [
+    "#1E3A5F",  # Deep Navy
+    "#2A9D8F",  # Teal
+    "#457B9D",  # Steel Blue
+    "#E76F51",  # Warm Coral
+    "#6D597A",  # Muted Plum
+    "#E9C46A",  # Soft Ochre
+    "#52796F",  # Sage Slate
+    "#8D99AE",  # Cool Gray-Blue
+]
+HIGHLIGHT_ACCENT = "#D97706"
+CARD_BG = "#FFFFFF"
+GRID_COLOR = "rgba(100, 116, 139, 0.16)"
+
+def style_chart(fig, height=410, show_legend=True):
+    fig.update_layout(
+        height=height,
+        margin=dict(l=12, r=12, t=20, b=12),
+        paper_bgcolor=CARD_BG,
+        plot_bgcolor=CARD_BG,
+        font=dict(color="#1E293B"),
+        showlegend=show_legend,
+        legend_title_text="",
+        xaxis=dict(gridcolor=GRID_COLOR, zerolinecolor=GRID_COLOR),
+        yaxis=dict(gridcolor=GRID_COLOR, zerolinecolor=GRID_COLOR),
+    )
+    return fig
+
+# --- Link to README ---
+GITHUB_README_URL = "https://github.com/lyang490/CSE6242#readme"
+
+st.title("Analysis of Skills in an Evolving Occupational Landscape")
+st.markdown(
+    f"This interactive dashboard maps job postings into semantic skill neighborhoods using TF-IDF, PCA, and K-Means clustering "
+    f"to show where your current skill set sits in the market and which missing skills carry the strongest salary premium. "
+    f"Enter your skills and filters in the sidebar to benchmark your target role pool. "
+    f"([View full methodology & user guide in our GitHub README ↗]({GITHUB_README_URL}))"
 )
 
 EDUCATION_DISPLAY_ORDER = [
@@ -52,6 +115,7 @@ BOILERPLATE_TERMS.update({
     "bar", "ve",
 })
 
+
 # ==========================================
 # LOAD PRE-COMPUTED ASSETS (Cached)
 # ==========================================
@@ -66,6 +130,7 @@ def load_assets():
 
 df, skills_df, tfidf, pca = load_assets()
 
+
 # ==========================================
 # HELPER FUNCTIONS: SKILL GAP & SALARY LIFT
 # ==========================================
@@ -77,9 +142,11 @@ def parse_user_skill_tokens(text: str) -> set[str]:
         tokens.add(f"{raw_tokens[i]} {raw_tokens[i + 1]}")
     return tokens
 
+
 def natural_cluster_sort_key(label: str):
     match = re.search(r"(\d+)", str(label))
     return (0, int(match.group(1)), str(label)) if match else (1, 0, str(label))
+
 
 @st.cache_data(show_spinner=False)
 def compute_salary_lift(
@@ -158,12 +225,12 @@ def compute_salary_lift(
             .reset_index(drop=True)
         )
 
-    # Fallback when no missing skill has a positive median lift: surface highest-demand terms
     return (
         out.sort_values(by=["Demand (%)", "Salary Lift ($)"], ascending=[False, False])
         .head(top_k)
         .reset_index(drop=True)
     )
+
 
 # ==========================================
 # SIDEBAR: USER PROFILE & FILTERS
@@ -185,17 +252,17 @@ min_skill_n = st.sidebar.slider(
 st.sidebar.markdown("---")
 st.sidebar.header("Dashboard Filters")
 
-selected_clusters = st.sidebar.multiselect(
-    "Filter by Skill Cluster:",
-    options=skills_df["Cluster Label"].tolist(),
-    default=skills_df["Cluster Label"].tolist(),
+filtered_df = df.copy()
+
+require_salary = st.sidebar.checkbox(
+    r"Only include postings with listed salary (\$15k–\$1M)",
+    value=False,
+    help="Uncheck to include all postings in the map, counts, and velocity charts even when salary is unlisted.",
 )
-
-if not selected_clusters:
-    st.warning("Select at least one skill cluster from the sidebar to display the dashboard.")
-    st.stop()
-
-filtered_df = df[df["cluster_label"].isin(selected_clusters)].copy()
+if require_salary:
+    filtered_df = filtered_df[
+        filtered_df["annual_salary"].between(15_000, 1_000_000, inclusive="both")
+    ]
 
 st.sidebar.markdown("### Location, Role & Education")
 
@@ -296,7 +363,6 @@ user_vector = tfidf.transform([user_skills_input])
 user_2d = pca.transform(user_vector.toarray())
 ux, uy = float(user_2d[0, 0]), float(user_2d[0, 1])
 
-# Nearest-neighbor majority cluster in 2D PCA space (more faithful to local shape than centroids)
 dists = np.hypot(
     filtered_df["pca_x"].to_numpy() - ux,
     filtered_df["pca_y"].to_numpy() - uy,
@@ -309,7 +375,6 @@ neighbor_counts = nearest_neighbors["cluster_label"].value_counts()
 nearest_cluster = neighbor_counts.index[0]
 nearest_share = neighbor_counts.iloc[0] / k * 100
 
-# Rank clusters by median plausible salary (15k - 1M) for easy upskilling targets
 clean_sal_df = filtered_df[
     (filtered_df["annual_salary"] >= 15_000) & (filtered_df["annual_salary"] <= 1_000_000)
 ]
@@ -333,19 +398,21 @@ default_target_idx = (
 
 top_bar_l, top_bar_r = st.columns([2, 1])
 with top_bar_l:
-    target_scope = st.selectbox(
-        "Benchmark & Upskilling Target Pool:",
-        options=target_options,
-        index=default_target_idx,
-        help="Pick a cluster to see missing skills and salary lifts within that market segment, or 'All Filtered Postings' across your current filters.",
-    )
+    with st.container(border=True):
+        target_scope = st.selectbox(
+            "Benchmark & Upskilling Target Pool:",
+            options=target_options,
+            index=default_target_idx,
+            help="Pick a cluster to see missing skills and salary lifts within that market segment, or 'All Filtered Postings' across your current filters.",
+        )
 with top_bar_r:
-    st.metric(
-        "Closest Cluster to Your Skills",
-        nearest_cluster,
-        delta=f"{nearest_share:.0f}% of {k} nearest postings",
-    )
-    
+    with st.container(border=True):
+        st.metric(
+            "Closest Cluster to Your Skills",
+            nearest_cluster,
+            delta=f"{nearest_share:.0f}% of {k} nearest postings",
+        )
+
 target_df = (
     filtered_df
     if target_scope == "All Filtered Postings"
@@ -369,21 +436,32 @@ med_target_sal = float(target_clean_sal.median()) if not target_clean_sal.empty 
 top_skill_row = lift_df.iloc[0] if not lift_df.empty else None
 
 k1, k2, k3, k4 = st.columns(4)
-k1.metric("Target Pool Postings", f"{len(target_df):,}")
-k2.metric(
-    "Target Pool Median Salary",
-    f"${med_target_sal:,.0f}" if np.isfinite(med_target_sal) else "N/A",
-)
-k3.metric(
-    "#1 Highest-Lift Missing Skill",
-    str(top_skill_row["Skill"]).title() if top_skill_row is not None else "None found",
-)
-k4.metric(
-    "Top Skill Median Lift",
-    f"+${top_skill_row['Salary Lift ($)']:,.0f}" if top_skill_row is not None else "—",
-)
-
-st.markdown("---")
+with k1:
+    with st.container(border=True):
+        st.metric(
+            "Target Pool Postings",
+            f"{len(target_df):,}",
+            delta=f"{len(target_clean_sal):,} with listed salary",
+            delta_color="off",
+        )
+with k2:
+    with st.container(border=True):
+        st.metric(
+            "Target Pool Median Salary",
+            f"${med_target_sal:,.0f}" if np.isfinite(med_target_sal) else "N/A",
+        )
+with k3:
+    with st.container(border=True):
+        st.metric(
+            "#1 Highest-Lift Missing Skill",
+            str(top_skill_row["Skill"]).title() if top_skill_row is not None else "None found",
+        )
+with k4:
+    with st.container(border=True):
+        st.metric(
+            "Top Skill Median Lift",
+            f"+${top_skill_row['Salary Lift ($)']:,.0f}" if top_skill_row is not None else "—",
+        )
 
 # ==========================================
 # ROW 1: SALARY LIFT & UPSKILLING ACTIONABLES
@@ -391,61 +469,66 @@ st.markdown("---")
 r1_left, r1_right = st.columns(2)
 
 with r1_left:
-    st.subheader("Median Salary Lift from Missing Skills")
-    if not lift_df.empty and (lift_df["Salary Lift ($)"] <= 0).all():
+    with st.container(border=True):
+        st.subheader("Median Salary Lift from Missing Skills")
         st.caption(
-            "No single missing skill beat the baseline median here—showing top market-demand terms instead."
+            "Placeholder"
         )
-    if not lift_df.empty:
-        plot_lift = lift_df.sort_values("Salary Lift ($)", ascending=True)
-        fig_lift = px.bar(
-            plot_lift,
-            x="Salary Lift ($)",
-            y="Skill",
-            orientation="h",
-            color="Demand (%)",
-            color_continuous_scale="Tealgrn",
-            hover_data={
-                "Demand (%)": ":.1f",
-                "Postings (n)": ":,",
-                "Median With ($)": ":$,.0f",
-                "Median Without ($)": ":$,.0f",
-                "Salary Lift ($)": ":+$,.0f",
-            },
-            labels={"Salary Lift ($)": "Median Salary Lift (+USD)", "Skill": "Missing Skill"},
-        )
-        fig_lift.update_layout(
-            height=420,
-            margin=dict(l=0, r=10, t=25, b=0),
-            xaxis_tickformat="+$,.0f",
-        )
-        st.plotly_chart(fig_lift, use_container_width=True)
-    else:
-        st.info(
-            "Not enough postings met the minimum sample threshold for skill lift calculation "
-            "under this filter/target combination. Try widening filters or lowering the min postings slider."
-        )
+        if not lift_df.empty and (lift_df["Salary Lift ($)"] <= 0).all():
+            st.caption(
+                "No single missing skill beat the baseline median here—showing top market-demand terms instead."
+            )
+        if not lift_df.empty:
+            plot_lift = lift_df.sort_values("Salary Lift ($)", ascending=True)
+            fig_lift = px.bar(
+                plot_lift,
+                x="Salary Lift ($)",
+                y="Skill",
+                orientation="h",
+                color="Demand (%)",
+                color_continuous_scale="Teal",
+                hover_data={
+                    "Demand (%)": ":.1f",
+                    "Postings (n)": ":,",
+                    "Median With ($)": ":$,.0f",
+                    "Median Without ($)": ":$,.0f",
+                    "Salary Lift ($)": ":+$,.0f",
+                },
+                labels={"Salary Lift ($)": "Median Salary Lift (+USD)", "Skill": "Missing Skill"},
+            )
+            style_chart(fig_lift, height=420, show_legend=True)
+            fig_lift.update_layout(xaxis_tickformat="+$,.0f")
+            st.plotly_chart(fig_lift, use_container_width=True)
+        else:
+            st.info(
+                "Not enough postings met the minimum sample threshold for skill lift calculation "
+                "under this filter/target combination. Try widening filters or lowering the min postings slider."
+            )
 
 with r1_right:
-    st.subheader("Upskilling Actionables Table")
-    if not lift_df.empty:
-        display_lift = lift_df.copy()
-        display_lift["Skill"] = display_lift["Skill"].str.title()
-        st.dataframe(
-            display_lift,
-            use_container_width=True,
-            hide_index=True,
-            height=420,
-            column_config={
-                "Demand (%)": st.column_config.NumberColumn(format="%.1f%%"),
-                "Postings (n)": st.column_config.NumberColumn(format="%d"),
-                "Median With ($)": st.column_config.NumberColumn(format="$%,.0f"),
-                "Median Without ($)": st.column_config.NumberColumn(format="$%,.0f"),
-                "Salary Lift ($)": st.column_config.NumberColumn(format="+$%,.0f"),
-            },
+    with st.container(border=True):
+        st.subheader("Upskilling Actionables Table")
+        st.caption(
+            "Placeholder"
         )
-    else:
-        st.caption("No actionable skill gaps to display for the current selection.")
+        if not lift_df.empty:
+            display_lift = lift_df.copy()
+            display_lift["Skill"] = display_lift["Skill"].str.title()
+            st.dataframe(
+                display_lift,
+                use_container_width=True,
+                hide_index=True,
+                height=420,
+                column_config={
+                    "Demand (%)": st.column_config.NumberColumn(format="%.1f%%"),
+                    "Postings (n)": st.column_config.NumberColumn(format="%d"),
+                    "Median With ($)": st.column_config.NumberColumn(format="$%,.0f"),
+                    "Median Without ($)": st.column_config.NumberColumn(format="$%,.0f"),
+                    "Salary Lift ($)": st.column_config.NumberColumn(format="+$%,.0f"),
+                },
+            )
+        else:
+            st.caption("No actionable skill gaps to display for the current selection.")
 
 # ==========================================
 # ROW 2: POSITION VS. LIFT VS. DEMAND TRADE-OFF
@@ -453,76 +536,86 @@ with r1_right:
 r2_left, r2_right = st.columns(2)
 
 with r2_left:
-    st.subheader("Skill Neighborhood & Your Position")
-    fig_scatter = px.scatter(
-        filtered_df,
-        x="pca_x",
-        y="pca_y",
-        color="cluster_label",
-        category_orders={"cluster_label": sorted_clusters},
-        hover_data={"title": True, "annual_salary": ":$,.0f", "pca_x": False, "pca_y": False},
-        opacity=0.32,
-        render_mode="webgl",
-        color_discrete_sequence=px.colors.qualitative.Set1,
-        labels={"pca_x": "Semantic Component 1", "pca_y": "Semantic Component 2"},
-    )
-    fig_scatter.add_trace(
-        go.Scatter(
-            x=[ux],
-            y=[uy],
-            mode="markers",
-            marker=dict(size=22, color="gold", symbol="star", line=dict(width=2, color="black")),
-            name="YOU ARE HERE",
-            hovertemplate=f"<b>YOU ARE HERE</b><br>Skills: {user_skills_input}<extra></extra>",
+    with st.container(border=True):
+        st.subheader("Skill Neighborhood & Your Position")
+        st.caption(
+            "Placeholder"
         )
-    )
-    fig_scatter.add_annotation(
-        x=ux,
-        y=uy,
-        text="<b>YOU ARE HERE</b>",
-        showarrow=True,
-        arrowhead=2,
-        arrowsize=1,
-        arrowwidth=2,
-        arrowcolor="black",
-        ax=0,
-        ay=-36,
-        bgcolor="white",
-        bordercolor="black",
-        borderwidth=1.5,
-        borderpad=3,
-        font=dict(size=11, color="black"),
-    )
-    fig_scatter.data = (fig_scatter.data[-1],) + fig_scatter.data[:-1]
-    fig_scatter.update_layout(height=410, margin=dict(l=0, r=0, t=25, b=0))
-    st.plotly_chart(fig_scatter, use_container_width=True)
+        fig_scatter = px.scatter(
+            filtered_df,
+            x="pca_x",
+            y="pca_y",
+            color="cluster_label",
+            category_orders={"cluster_label": sorted_clusters},
+            hover_data={"title": True, "annual_salary": ":$,.0f", "pca_x": False, "pca_y": False},
+            opacity=0.38,
+            render_mode="webgl",
+            color_discrete_sequence=CLUSTER_PALETTE,
+            labels={"pca_x": "Semantic Component 1", "pca_y": "Semantic Component 2"},
+        )
+        fig_scatter.add_trace(
+            go.Scatter(
+                x=[ux],
+                y=[uy],
+                mode="markers",
+                marker=dict(
+                    size=20,
+                    color=HIGHLIGHT_ACCENT,
+                    symbol="star",
+                    line=dict(width=1.8, color="#0F172A"),
+                ),
+                name="YOU ARE HERE",
+                hovertemplate=f"<b>YOU ARE HERE</b><br>Skills: {user_skills_input}<extra></extra>",
+            )
+        )
+        fig_scatter.add_annotation(
+            x=ux,
+            y=uy,
+            text="<b>YOU ARE HERE</b>",
+            showarrow=True,
+            arrowhead=2,
+            arrowsize=1,
+            arrowwidth=1.8,
+            arrowcolor="#0F172A",
+            ax=0,
+            ay=-34,
+            bgcolor="#FFFFFF",
+            bordercolor="#0F172A",
+            borderwidth=1.5,
+            borderpad=3,
+            font=dict(size=11, color="#0F172A"),
+        )
+        fig_scatter.data = (fig_scatter.data[-1],) + fig_scatter.data[:-1]
+        style_chart(fig_scatter, height=410, show_legend=True)
+        st.plotly_chart(fig_scatter, use_container_width=True)
 
 with r2_right:
-    st.subheader("Salary Lift vs. Market Demand")
-    if not lift_df.empty:
-        fig_quad = px.scatter(
-            lift_df,
-            x="Demand (%)",
-            y="Salary Lift ($)",
-            size="Postings (n)",
-            text="Skill",
-            color="Salary Lift ($)",
-            color_continuous_scale="Plasma",
-            hover_data={"Median With ($)": ":$,.0f", "Postings (n)": ":,"},
-            labels={
-                "Demand (%)": "Share of Target Postings Mentioning Skill (%)",
-                "Salary Lift ($)": "Median Salary Lift (+USD)",
-            },
+    with st.container(border=True):
+        st.subheader("Salary Lift vs. Market Demand")
+        st.caption(
+            "Placeholder"
         )
-        fig_quad.update_traces(textposition="top center", textfont_size=11)
-        fig_quad.update_layout(
-            height=410,
-            margin=dict(l=0, r=10, t=25, b=0),
-            yaxis_tickformat="+$,.0f",
-        )
-        st.plotly_chart(fig_quad, use_container_width=True)
-    else:
-        st.info("Add a broader filter scope to plot the Salary Lift vs. Demand matrix.")
+        if not lift_df.empty:
+            fig_quad = px.scatter(
+                lift_df,
+                x="Demand (%)",
+                y="Salary Lift ($)",
+                size="Postings (n)",
+                text="Skill",
+                color="Salary Lift ($)",
+                color_continuous_scale="Teal",
+                hover_data={"Median With ($)": ":$,.0f", "Postings (n)": ":,"},
+                labels={
+                    "Demand (%)": "Share of Target Postings Mentioning Skill (%)",
+                    "Salary Lift ($)": "Median Salary Lift (+USD)",
+                },
+            )
+            fig_quad.update_traces(textposition="top center", textfont_size=11)
+            style_chart(fig_quad, height=410, show_legend=True)
+            fig_quad.update_layout(yaxis_tickformat="+$,.0f")
+            st.plotly_chart(fig_quad, use_container_width=True)
+        else:
+            st.info("Add a broader filter scope to plot the Salary Lift vs. Demand matrix.")
 
 # ==========================================
 # ROW 3: CLEAN SALARY BANDS & MARKET VELOCITY
@@ -530,58 +623,76 @@ with r2_right:
 r3_left, r3_right = st.columns(2)
 
 with r3_left:
-    st.subheader("Compensation Bands (Outlier-Trimmed $15k–$1M)")
-    sal_trimmed = filtered_df[
-        (filtered_df["annual_salary"] >= 15_000) & (filtered_df["annual_salary"] <= 1_000_000)
-    ]
-    if not sal_trimmed.empty:
-        q_lo = sal_trimmed["annual_salary"].quantile(0.02)
-        q_hi = sal_trimmed["annual_salary"].quantile(0.98)
-        sal_plot = sal_trimmed[
-            (sal_trimmed["annual_salary"] >= q_lo) & (sal_trimmed["annual_salary"] <= q_hi)
+    with st.container(border=True):
+        st.subheader(r"Compensation Bands (Outlier-Trimmed \$15k–\$1M)")
+        st.caption(
+            "Placeholder"
+        )
+        sal_trimmed = filtered_df[
+            (filtered_df["annual_salary"] >= 15_000) & (filtered_df["annual_salary"] <= 1_000_000)
         ]
-        fig_sal = px.box(
-            sal_plot,
-            x="annual_salary",
-            y="cluster_label",
-            color="cluster_label",
-            category_orders={"cluster_label": sorted_clusters},
-            color_discrete_sequence=px.colors.qualitative.Set1,
-            labels={"annual_salary": "Annualized Salary (USD)", "cluster_label": "Cluster"},
-        )
-        fig_sal.update_layout(
-            height=390,
-            margin=dict(l=0, r=0, t=25, b=0),
-            xaxis_tickformat="$,.0f",
-            showlegend=False,
-        )
-        st.plotly_chart(fig_sal, use_container_width=True)
-    else:
-        st.info("No salary records within $15k–$1M for the active filters.")
+        if not sal_trimmed.empty:
+            q_lo = sal_trimmed["annual_salary"].quantile(0.02)
+            q_hi = sal_trimmed["annual_salary"].quantile(0.98)
+            sal_plot = sal_trimmed[
+                (sal_trimmed["annual_salary"] >= q_lo) & (sal_trimmed["annual_salary"] <= q_hi)
+            ]
+            fig_sal = px.box(
+                sal_plot,
+                x="annual_salary",
+                y="cluster_label",
+                color="cluster_label",
+                category_orders={"cluster_label": sorted_clusters},
+                color_discrete_sequence=CLUSTER_PALETTE,
+                labels={"annual_salary": "Annualized Salary (USD)", "cluster_label": "Cluster"},
+            )
+            style_chart(fig_sal, height=390, show_legend=False)
+            fig_sal.update_layout(xaxis_tickformat="$,.0f")
+            st.plotly_chart(fig_sal, use_container_width=True)
+        else:
+            st.info("No salary records within $15k–$1M for the active filters.")
 
 with r3_right:
-    st.subheader("Weekly Hiring Velocity")
-    time_df = filtered_df.dropna(subset=["publish_date"]).copy()
-    if not time_df.empty:
-        time_df["week"] = time_df["publish_date"].dt.to_period("W").apply(lambda r: r.start_time)
-        weekly_counts = time_df.groupby(["week", "cluster_label"]).size().reset_index(name="count")
-        fig_vel = px.line(
-            weekly_counts,
-            x="week",
-            y="count",
-            color="cluster_label",
-            category_orders={"cluster_label": sorted_clusters},
-            color_discrete_sequence=px.colors.qualitative.Set1,
-            labels={"week": "Published Week", "count": "Weekly Postings"},
+    with st.container(border=True):
+        st.subheader("Weekly Hiring Velocity by Skill Clusters")
+        st.caption(
+            "Placeholder"
         )
-        fig_vel.update_layout(height=390, margin=dict(l=0, r=0, t=25, b=0))
-        st.plotly_chart(fig_vel, use_container_width=True)
-    else:
-        st.info("No valid publication dates available for the active filters.")
+        time_df = filtered_df.dropna(subset=["publish_date"]).copy()
+        if not time_df.empty:
+            time_df["week"] = time_df["publish_date"].dt.to_period("W").apply(lambda r: r.start_time)
+            weekly_counts = time_df.groupby(["week", "cluster_label"]).size().reset_index(name="count")
+            fig_vel = px.line(
+                weekly_counts,
+                x="week",
+                y="count",
+                color="cluster_label",
+                category_orders={"cluster_label": sorted_clusters},
+                color_discrete_sequence=CLUSTER_PALETTE,
+                labels={"week": "Published Week", "count": "Weekly Postings"},
+            )
+            style_chart(fig_vel, height=390, show_legend=True)
+            st.plotly_chart(fig_vel, use_container_width=True)
+        else:
+            st.info("No valid publication dates available for the active filters.")
 
 # ==========================================
 # REFERENCE TABLE: CLUSTER TOP SKILLS
 # ==========================================
-st.markdown("---")
-st.subheader("Cluster Skill Reference")
-st.dataframe(skills_df[["Cluster Label", "Top Skills"]], use_container_width=True, hide_index=True)
+with st.container(border=True):
+    st.subheader("Cluster Skill Reference")
+    st.caption(
+        "Placeholder"
+    )
+    ordered_skills_df = skills_df.copy()
+    ordered_skills_df["_sort_key"] = ordered_skills_df["Cluster Label"].map(natural_cluster_sort_key)
+    ordered_skills_df = (
+        ordered_skills_df.sort_values("_sort_key", ascending=True)
+        .drop(columns=["_sort_key"])
+        .reset_index(drop=True)
+    )
+    st.dataframe(
+        ordered_skills_df[["Cluster Label", "Top Skills"]],
+        use_container_width=True,
+        hide_index=True,
+    )
