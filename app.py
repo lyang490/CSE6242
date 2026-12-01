@@ -191,6 +191,8 @@ BOILERPLATE_TERMS.update({
 @st.cache_resource
 def load_assets():
     df = pd.read_parquet("data/dashboard_data.parquet")
+    if len(df) > 60_000:
+        df = df.sample(n=60_000, random_state=76).reset_index(drop=True)
     if "publish_date" in df.columns:
         df["publish_date"] = pd.to_datetime(df["publish_date"], errors="coerce")
 
@@ -348,7 +350,7 @@ min_skill_n = st.sidebar.slider(
 st.sidebar.markdown("---")
 st.sidebar.header("Dashboard Filters")
 
-filtered_df = df.copy()
+df = df.copy()
 
 require_salary = st.sidebar.checkbox(
     r"Only include postings with listed salary (\$15k–\$1M)",
@@ -356,54 +358,54 @@ require_salary = st.sidebar.checkbox(
     help="Uncheck to include all postings in the map, counts, and velocity charts even when salary is unlisted.",
 )
 if require_salary:
-    filtered_df = filtered_df[
-        filtered_df["annual_salary"].between(15_000, 1_000_000, inclusive="both")
+    df = df[
+        df["annual_salary"].between(15_000, 1_000_000, inclusive="both")
     ]
 
 st.sidebar.markdown("### Location, Role & Education")
 
-if "country" in filtered_df.columns:
-    countries = sorted(filtered_df["country"].dropna().unique().tolist())
+if "country" in df.columns:
+    countries = sorted(df["country"].dropna().unique().tolist())
     selected_countries = st.sidebar.multiselect(
         "Country:", options=countries, default=[], placeholder="All countries"
     )
     if selected_countries:
-        filtered_df = filtered_df[filtered_df["country"].isin(selected_countries)]
+        df = df[df["country"].isin(selected_countries)]
 
-if "state" in filtered_df.columns:
-    states = sorted(filtered_df["state"].dropna().unique().tolist())
+if "state" in df.columns:
+    states = sorted(df["state"].dropna().unique().tolist())
     selected_states = st.sidebar.multiselect(
         "State / Region:", options=states, default=[], placeholder="All states"
     )
     if selected_states:
-        filtered_df = filtered_df[filtered_df["state"].isin(selected_states)]
+        df = df[df["state"].isin(selected_states)]
 
-if "city" in filtered_df.columns:
-    cities = sorted(filtered_df["city"].dropna().unique().tolist())
+if "city" in df.columns:
+    cities = sorted(df["city"].dropna().unique().tolist())
     selected_cities = st.sidebar.multiselect(
         "City:", options=cities, default=[], placeholder="All cities"
     )
     if selected_cities:
-        filtered_df = filtered_df[filtered_df["city"].isin(selected_cities)]
+        df = df[df["city"].isin(selected_cities)]
 
-if "role_level" in filtered_df.columns:
-    role_levels = sorted(filtered_df["role_level"].dropna().unique().tolist())
+if "role_level" in df.columns:
+    role_levels = sorted(df["role_level"].dropna().unique().tolist())
     selected_role_levels = st.sidebar.multiselect(
         "Role Level:", options=role_levels, default=[], placeholder="All role levels"
     )
     if selected_role_levels:
-        filtered_df = filtered_df[filtered_df["role_level"].isin(selected_role_levels)]
+        df = df[df["role_level"].isin(selected_role_levels)]
 
-if "primary_dept" in filtered_df.columns:
-    depts = sorted(filtered_df["primary_dept"].dropna().unique().tolist())
+if "primary_dept" in df.columns:
+    depts = sorted(df["primary_dept"].dropna().unique().tolist())
     selected_depts = st.sidebar.multiselect(
         "Primary Department:", options=depts, default=[], placeholder="All departments"
     )
     if selected_depts:
-        filtered_df = filtered_df[filtered_df["primary_dept"].isin(selected_depts)]
+        df = df[df["primary_dept"].isin(selected_depts)]
 
-if "experience_years" in filtered_df.columns:
-    exp_series = pd.to_numeric(filtered_df["experience_years"], errors="coerce")
+if "experience_years" in df.columns:
+    exp_series = pd.to_numeric(df["experience_years"], errors="coerce")
     valid_exp = exp_series.dropna()
     if not valid_exp.empty:
         min_exp = float(np.floor(valid_exp.min()))
@@ -420,15 +422,15 @@ if "experience_years" in filtered_df.columns:
                 "Include postings without listed experience", value=True
             )
             in_exp_range = exp_series.between(exp_range[0], exp_range[1], inclusive="both")
-            filtered_df = (
-                filtered_df[in_exp_range | exp_series.isna()]
+            df = (
+                df[in_exp_range | exp_series.isna()]
                 if include_unlisted_exp
-                else filtered_df[in_exp_range]
+                else df[in_exp_range]
             )
 
-edu_col = "highest_education" if "highest_education" in filtered_df.columns else "education_type"
-if edu_col in filtered_df.columns:
-    present_edu = set(filtered_df[edu_col].dropna().unique())
+edu_col = "highest_education" if "highest_education" in df.columns else "education_type"
+if edu_col in df.columns:
+    present_edu = set(df[edu_col].dropna().unique())
     edu_levels = [lvl for lvl in EDUCATION_DISPLAY_ORDER if lvl in present_edu] + sorted(
         present_edu - set(EDUCATION_DISPLAY_ORDER)
     )
@@ -439,16 +441,16 @@ if edu_col in filtered_df.columns:
         placeholder="All education levels",
     )
     if selected_edu:
-        filtered_df = filtered_df[filtered_df[edu_col].isin(selected_edu)]
+        df = df[df[edu_col].isin(selected_edu)]
 
-st.sidebar.caption(f"Showing **{len(filtered_df):,}** of {len(df):,} postings")
+st.sidebar.caption(f"Showing **{len(df):,}** of {len(df):,} postings")
 
-if filtered_df.empty:
+if df.empty:
     st.warning("No job postings match the current filter selection. Try broadening your filters.")
     st.stop()
 
 sorted_clusters = sorted(
-    filtered_df["cluster_label"].dropna().unique().tolist(),
+    df["cluster_label"].dropna().unique().tolist(),
     key=natural_cluster_sort_key,
 )
 
@@ -469,22 +471,22 @@ tfidf_cluster, best_sim = find_closest_cluster_tfidf(
 
 if tfidf_cluster is not None and tfidf_cluster in sorted_clusters:
     nearest_cluster = tfidf_cluster
-    nearest_share = (filtered_df["cluster_label"] == nearest_cluster).mean() * 100.0
+    nearest_share = (df["cluster_label"] == nearest_cluster).mean() * 100.0
     nearest_caption = f"Cosine sim: {best_sim:.2f} · {nearest_share:.0f}% of pool"
 else:
     dists = np.hypot(
-        filtered_df["pca_x"].to_numpy() - ux,
-        filtered_df["pca_y"].to_numpy() - uy,
+        df["pca_x"].to_numpy() - ux,
+        df["pca_y"].to_numpy() - uy,
     )
-    k = min(50, len(filtered_df))
+    k = min(50, len(df))
     nearest_idx = np.argpartition(dists, k - 1)[:k]
-    neighbor_counts = filtered_df.iloc[nearest_idx]["cluster_label"].value_counts()
+    neighbor_counts = df.iloc[nearest_idx]["cluster_label"].value_counts()
     nearest_cluster = neighbor_counts.index[0]
     nearest_share = neighbor_counts.iloc[0] / k * 100
     nearest_caption = f"{nearest_share:.0f}% of {k} nearest 2D postings"
 
-clean_sal_df = filtered_df[
-    (filtered_df["annual_salary"] >= 15_000) & (filtered_df["annual_salary"] <= 1_000_000)
+clean_sal_df = df[
+    (df["annual_salary"] >= 15_000) & (df["annual_salary"] <= 1_000_000)
 ]
 cluster_medians = (
     clean_sal_df.groupby("cluster_label")["annual_salary"]
@@ -523,9 +525,9 @@ with top_bar_r:
         )
         
 target_df = (
-    filtered_df
+    df
     if target_scope == "All Filtered Postings"
-    else filtered_df[filtered_df["cluster_label"] == target_scope]
+    else df[df["cluster_label"] == target_scope]
 )
 
 skill_text_col = "skill_content" if "skill_content" in target_df.columns else "clean_title"
@@ -667,11 +669,11 @@ with r2_left:
             "The star marks where your entered skills project, proximity to a cluster signals strong skill alignment."
         )
         max_scatter_pts = 25_000
-        if len(filtered_df) > max_scatter_pts:
-            scatter_df = filtered_df.sample(n=max_scatter_pts, random_state=42)
-            st.caption(f"Showing a representative sample of {max_scatter_pts:,} of {len(filtered_df):,} postings for faster rendering.")
+        if len(df) > max_scatter_pts:
+            scatter_df = df.sample(n=max_scatter_pts, random_state=42)
+            st.caption(f"Showing a representative sample of {max_scatter_pts:,} of {len(df):,} postings for faster rendering.")
         else:
-            scatter_df = filtered_df
+            scatter_df = df
 
         fig_scatter = px.scatter(
             scatter_df,
@@ -762,8 +764,8 @@ with r3_left:
             "Shows the 2nd–98th percentile salary distribution by cluster (box = 25th–75th percentile, line = median). "
             "Compare box positions and widths to spot higher-paying skill neighborhoods."
         )
-        sal_trimmed = filtered_df[
-            (filtered_df["annual_salary"] >= 15_000) & (filtered_df["annual_salary"] <= 1_000_000)
+        sal_trimmed = df[
+            (df["annual_salary"] >= 15_000) & (df["annual_salary"] <= 1_000_000)
         ]
         if not sal_trimmed.empty:
             q_lo = sal_trimmed["annual_salary"].quantile(0.02)
@@ -793,7 +795,7 @@ with r3_right:
             "Tracks weekly posting counts over time for each cluster under your active filters. "
             "Use this trend to see whether hiring activity in a skill group is rising, flat, or pulling back."
         )
-        time_df = filtered_df.dropna(subset=["publish_date"])
+        time_df = df.dropna(subset=["publish_date"])
         if not time_df.empty:
             weeks = time_df["publish_date"].dt.to_period("W").dt.start_time
             weekly_counts = (
