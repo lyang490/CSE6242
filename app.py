@@ -191,8 +191,8 @@ BOILERPLATE_TERMS.update({
 @st.cache_resource
 def load_assets():
     df = pd.read_parquet("data/dashboard_data.parquet")
-    if len(df) > 60_000:
-        df = df.sample(n=60_000, random_state=76).reset_index(drop=True)
+    # if len(df) > 60_000:
+    #     df = df.sample(n=60_000, random_state=76).reset_index(drop=True)
     if "publish_date" in df.columns:
         df["publish_date"] = pd.to_datetime(df["publish_date"], errors="coerce")
 
