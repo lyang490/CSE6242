@@ -621,7 +621,7 @@ with r1_left:
             )
             style_chart(fig_lift, height=420, show_legend=True)
             fig_lift.update_layout(xaxis_tickformat="+$,.0f")
-            st.plotly_chart(fig_lift, use_container_width=True)
+            st.plotly_chart(fig_lift, width='stretch')
         else:
             st.info(
                 "Not enough postings met the minimum sample threshold for skill lift calculation "
@@ -719,7 +719,7 @@ with r2_left:
         )
         fig_scatter.data = (fig_scatter.data[-1],) + fig_scatter.data[:-1]
         style_chart(fig_scatter, height=410, show_legend=True)
-        st.plotly_chart(fig_scatter, use_container_width=True)
+        st.plotly_chart(fig_scatter, width='stretch')
 
 with r2_right:
     with st.container(border=True):
@@ -746,7 +746,7 @@ with r2_right:
             fig_quad.update_traces(textposition="top center", textfont_size=11)
             style_chart(fig_quad, height=410, show_legend=True)
             fig_quad.update_layout(yaxis_tickformat="+$,.0f")
-            st.plotly_chart(fig_quad, use_container_width=True)
+            st.plotly_chart(fig_quad, width='stretch')
         else:
             st.info("Add a broader filter scope to plot the Salary Lift vs. Demand matrix.")
 
@@ -782,7 +782,7 @@ with r3_left:
             )
             style_chart(fig_sal, height=390, show_legend=False)
             fig_sal.update_layout(xaxis_tickformat="$,.0f")
-            st.plotly_chart(fig_sal, use_container_width=True)
+            st.plotly_chart(fig_sal, width='stretch')
         else:
             st.info("No salary records within $15k–$1M for the active filters.")
 
@@ -811,7 +811,7 @@ with r3_right:
                 labels={"week": "Published Week", "count": "Weekly Postings"},
             )
             style_chart(fig_vel, height=390, show_legend=True)
-            st.plotly_chart(fig_vel, use_container_width=True)
+            st.plotly_chart(fig_vel, width='stretch')
         else:
             st.info("No valid publication dates available for the active filters.")
 
