@@ -94,7 +94,7 @@ def get_cluster_tfidf_index(_df: pd.DataFrame, _tfidf):
     )
 
     text_col = "skill_content" if "skill_content" in _df.columns else "clean_title"
-    sample_df = _df if len(_df) <= 80_000 else _df.sample(n=80_000, random_state=42)
+    sample_df = _df if len(_df) <= 40_000 else _df.sample(n=40_000, random_state=76)
     X = _tfidf.transform(sample_df[text_col].fillna("").astype(str).tolist())
     row_cids = sample_df["cluster_id"].to_numpy()
 
@@ -191,8 +191,27 @@ BOILERPLATE_TERMS.update({
 @st.cache_resource
 def load_assets():
     df = pd.read_parquet("data/dashboard_data.parquet")
-    # if len(df) > 60_000:
-    #     df = df.sample(n=60_000, random_state=76).reset_index(drop=True)
+
+    if len(df) > 76_000:
+        df = df.sample(n=76_000, random_state=76).reset_index(drop=True)
+
+    for col in ["title", "skill_content"]:
+        if col in df.columns:
+            df[col] = df[col].astype("string[pyarrow]")
+
+    cat_cols = [
+        "cluster_label",
+        "primary_dept",
+        "highest_education",
+        "country",
+        "state",
+        "city",
+        "role_level",
+    ]
+    for col in cat_cols:
+        if col in df.columns:
+            df[col] = df[col].astype("category")
+
     if "publish_date" in df.columns:
         df["publish_date"] = pd.to_datetime(df["publish_date"], errors="coerce")
 
@@ -350,7 +369,7 @@ min_skill_n = st.sidebar.slider(
 st.sidebar.markdown("---")
 st.sidebar.header("Dashboard Filters")
 
-df = df.copy()
+total_postings = len(df)
 
 require_salary = st.sidebar.checkbox(
     r"Only include postings with listed salary (\$15k–\$1M)",
@@ -443,7 +462,7 @@ if edu_col in df.columns:
     if selected_edu:
         df = df[df[edu_col].isin(selected_edu)]
 
-st.sidebar.caption(f"Showing **{len(df):,}** of {len(df):,} postings")
+st.sidebar.caption(f"Showing **{len(df):,}** of {total_postings:,} postings")
 
 if df.empty:
     st.warning("No job postings match the current filter selection. Try broadening your filters.")
@@ -783,7 +802,14 @@ with r3_left:
                 labels={"annual_salary": "Annualized Salary (USD)", "cluster_label": "Cluster"},
             )
             style_chart(fig_sal, height=390, show_legend=False)
-            fig_sal.update_layout(xaxis_tickformat="$,.0f")
+            fig_sal.update_traces(
+                hoverinfo="skip",
+                hovertemplate=None,
+            )
+            fig_sal.update_layout(
+                xaxis_tickformat="$,.0f",
+                hovermode=False,
+            )
             st.plotly_chart(fig_sal, width='stretch')
         else:
             st.info("No salary records within $15k–$1M for the active filters.")
