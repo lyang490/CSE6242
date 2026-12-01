@@ -640,7 +640,7 @@ with r1_right:
             display_lift["Skill"] = display_lift["Skill"].str.title()
             st.dataframe(
                 display_lift,
-                use_container_width=True,
+                width='stretch',
                 hide_index=True,
                 height=420,
                 column_config={
@@ -825,6 +825,6 @@ with st.container(border=True):
     )
     st.dataframe(
         skills_df[["Cluster Label", "Top Skills"]],
-        use_container_width=True,
+        width='stretch',
         hide_index=True,
     )
