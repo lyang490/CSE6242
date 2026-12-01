@@ -7,6 +7,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 from sklearn.feature_extraction.text import CountVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
+import os
 
 # ==========================================
 # PAGE CONFIGURATION
@@ -192,8 +193,9 @@ BOILERPLATE_TERMS.update({
 def load_assets():
     df = pd.read_parquet("data/dashboard_data.parquet")
 
-    if len(df) > 76_000:
-        df = df.sample(n=76_000, random_state=76).reset_index(drop=True)
+    is_cloud = os.path.exists("/mount/src")
+    if is_cloud and len(df) > 60_000:
+        df = df.sample(n=60_000, random_state=76).reset_index(drop=True)
 
     for col in ["title", "skill_content"]:
         if col in df.columns:
