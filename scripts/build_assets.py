@@ -263,20 +263,70 @@ def main():
         skills_df["_num"] = skills_df["Cluster Label"].map(cluster_sort_num)
         skills_df = skills_df.sort_values("_num").drop(columns=["_num"]).reset_index(drop=True)
 
-    # 5. Drop heavy / unused columns so dashboard_data.parquet stays compact
-    drop_cols = [
-        "embedding", "content", "raw_json", "detail_raw_json",
-        "tokens", "tokens_no_stopwords", "processed_tokens",
-        "removed_at", "enriched_at", "org", "via",
+    # # 5. Drop heavy / unused columns so dashboard_data.parquet stays compact
+    # drop_cols = [
+    #     "embedding", "content", "raw_json", "detail_raw_json",
+    #     "tokens", "tokens_no_stopwords", "processed_tokens",
+    #     "removed_at", "enriched_at", "org", "via",
+    # ]
+    # keep_df = df.drop(columns=[c for c in drop_cols if c in df.columns])
+
+    # col_mb = (keep_df.memory_usage(deep=True) / (1024 * 1024)).sort_values(ascending=False)
+    # print("Top columns by memory (MB):")
+    # print(col_mb.head(15).round(2))
+
+    # keep_df.to_parquet(OUT_DIR / "dashboard_data.parquet", index=False)
+    # skills_df.to_csv(OUT_DIR / "skills_table.csv", index=False)
+    # joblib.dump(tfidf, MODEL_DIR / "tfidf_model.joblib")
+    # joblib.dump(pca, MODEL_DIR / "pca_model.joblib")
+    # print(f"Saved {len(keep_df):,} rows to {OUT_DIR / 'dashboard_data.parquet'}")
+
+    # 5. Keep only columns required by app.py and optimize dtypes for size & speed
+    keep_cols = [
+        "title",
+        "annual_salary",
+        "publish_date",
+        "country",
+        "state",
+        "city",
+        "role_level",
+        "experience_years",
+        "primary_dept",
+        "highest_education",
+        "skill_content",
+        "pca_x",
+        "pca_y",
+        "cluster_id",
+        "cluster_label",
     ]
-    keep_df = df.drop(columns=[c for c in drop_cols if c in df.columns])
+    keep_df = df[[c for c in keep_cols if c in df.columns]].copy()
 
-    keep_df.to_parquet(OUT_DIR / "dashboard_data.parquet", index=False)
-    skills_df.to_csv(OUT_DIR / "skills_table.csv", index=False)
-    joblib.dump(tfidf, MODEL_DIR / "tfidf_model.joblib")
-    joblib.dump(pca, MODEL_DIR / "pca_model.joblib")
-    print(f"Saved {len(keep_df):,} rows to {OUT_DIR / 'dashboard_data.parquet'}")
+    for col in keep_df.select_dtypes(include=["float64"]).columns:
+        keep_df[col] = keep_df[col].astype("float32")
 
+    if "cluster_id" in keep_df.columns:
+        keep_df["cluster_id"] = pd.to_numeric(keep_df["cluster_id"], downcast="integer")
+
+    cat_cols = [
+        "cluster_label",
+        "primary_dept",
+        "highest_education",
+        "country",
+        "state",
+        "city",
+        "role_level",
+    ]
+    for col in cat_cols:
+        if col in keep_df.columns:
+            keep_df[col] = keep_df[col].astype("category")
+
+    out_parquet = OUT_DIR / "dashboard_data.parquet"
+    keep_df.to_parquet(out_parquet, index=False, compression="zstd")
+
+    file_mb = out_parquet.stat().st_size / (1024 * 1024)
+    mem_mb = keep_df.memory_usage(deep=True).sum() / (1024 * 1024)
+    print(f"Saved {len(keep_df):,} rows ({keep_df.shape[1]} cols) to {out_parquet}")
+    print(f"File size on disk: {file_mb:.2f} MB | In-memory footprint: {mem_mb:.1f} MB")
 
 if __name__ == "__main__":
     main()
