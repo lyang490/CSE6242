@@ -8,6 +8,7 @@ import plotly.graph_objects as go
 from sklearn.feature_extraction.text import CountVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 import os
+import networkx as nx
 
 # ==========================================
 # PAGE CONFIGURATION
@@ -135,6 +136,40 @@ def project_user_skills(user_skills_text: str, _tfidf, _pca) -> tuple[float, flo
     has_hit = bool(vec.nnz > 0)
     coords = _pca.transform(vec.toarray())
     return float(coords[0, 0]), float(coords[0, 1]), has_hit
+
+@st.cache_resource
+def load_skill_network_assets():
+    nodes_df = pd.read_csv("data/skills.csv")
+    edges_df = pd.read_csv("data/skill_edges.csv")
+
+    G = nx.Graph()
+    for _, row in nodes_df.iterrows():
+        sid = int(row["skill_id"])
+        G.add_node(
+            sid,
+            skill=str(row["skill"]),
+            category=str(row.get("category", "")),
+            cluster_id=int(row["skill_cluster"]) if pd.notna(row.get("skill_cluster")) else -1,
+            cluster_name=str(row.get("skill_cluster_name", "Other")),
+            postings=int(row["postings"]) if pd.notna(row.get("postings")) else 0,
+            median_with=float(row["median_with"]) if pd.notna(row.get("median_with")) else np.nan,
+            adj_premium=float(row["adj_premium"]) if pd.notna(row.get("adj_premium")) else np.nan,
+            top_titles=str(row.get("top_titles", "")),
+        )
+
+    for _, erow in edges_df.iterrows():
+        u = int(erow["skill_id_a"])
+        v = int(erow["skill_id_b"])
+        if G.has_node(u) and G.has_node(v):
+            G.add_edge(
+                u,
+                v,
+                both=float(erow["both"]) if pd.notna(erow["both"]) else 0.0,
+                lift=float(erow["lift"]) if pd.notna(erow["lift"]) else 0.0,
+            )
+
+    pos = nx.spring_layout(G, weight="lift", seed=99, k=0.45)
+    return nodes_df, edges_df, G, pos
 
 # --- Link to README ---
 GITHUB_README_URL = "https://github.com/lyang490/CSE6242#readme"
@@ -526,6 +561,140 @@ default_target_idx = (
     if nearest_cluster in target_options
     else 0
 )
+
+with st.container(border=True):
+    st.subheader("Interactive Skill Domain Co-Occurrence Network")
+    st.caption(
+        "Macro view of how the 110 tracked skills group into 5 skill domains and connect across job postings. "
+        "**Pairwise lift** measures how much more (or less) often they appear together than expected by chance if independent (>1.0 = stronger pairing than random chance). "
+        "**Co-occurring postings** counts how often two skills appear together in the same posting. "
+        "Hover any node to inspect its skill domain, posting count, median salary with skill, and top job titles."
+    )
+
+    nodes_df, edges_df, G, pos = load_skill_network_assets()
+    cluster_names = sorted(nodes_df["skill_cluster_name"].dropna().unique().tolist())
+
+    selected_net_clusters = st.multiselect(
+        "Filter Domain Clusters:",
+        options=cluster_names,
+        default=cluster_names,
+        help="Show or hide nodes belonging to specific macro skill domains.",
+    )
+
+    net_c1, net_c2 = st.columns([1.5, 1.5])
+    with net_c1:
+        max_lift = float(edges_df["lift"].max()) if not edges_df.empty else 10.0
+        min_lift = st.slider(
+            "Minimum Pairwise Lift:",
+            min_value=1.0,
+            max_value=round(min(max_lift, 25.0), 1),
+            value=3.0,
+            step=0.5,
+            help="Lift = observed co-occurrence rate divided by expected rate if the two skills appeared independently. Higher values highlight specialized pairings.",
+        )
+    with net_c2:
+        min_both = st.number_input(
+            "Min Co-Occurring Postings:",
+            min_value=100,
+            max_value=5000,
+            value=300,
+            step=100,
+            help="Minimum number of job postings containing both skills for an edge to appear.",
+        )
+
+    active_nodes = [
+        n for n, attr in G.nodes(data=True)
+        if attr["cluster_name"] in selected_net_clusters
+    ]
+    sub_G = G.subgraph(active_nodes).copy()
+    edges_to_keep = [
+        (u, v) for u, v, d in sub_G.edges(data=True)
+        if d.get("lift", 0.0) >= min_lift and d.get("both", 0.0) >= min_both
+    ]
+    sub_G.remove_edges_from([e for e in sub_G.edges() if e not in set(edges_to_keep)])
+
+    edge_x, edge_y = [], []
+    for u, v in sub_G.edges():
+        x0, y0 = pos[u]
+        x1, y1 = pos[v]
+        edge_x.extend([x0, x1, None])
+        edge_y.extend([y0, y1, None])
+
+    edge_trace = go.Scatter(
+        x=edge_x,
+        y=edge_y,
+        mode="lines",
+        line=dict(width=0.9, color="rgba(148, 163, 184, 0.35)"),
+        hoverinfo="none",
+        showlegend=False,
+    )
+
+    net_palette = {
+        "Tech and Data": "#1E3A5F",
+        "Business and Corporate": "#2A9D8F",
+        "Healthcare and Education": "#E76F51",
+        "Legal": "#6D597A",
+        "Frontline and Trades": "#D97706",
+    }
+
+    node_traces = []
+    for cname in selected_net_clusters:
+        c_nodes = [n for n, attr in sub_G.nodes(data=True) if attr["cluster_name"] == cname]
+        if not c_nodes:
+            continue
+        xs = [pos[n][0] for n in c_nodes]
+        ys = [pos[n][1] for n in c_nodes]
+        sizes = [
+            max(10, min(34, 8 + np.sqrt(max(sub_G.nodes[n]["postings"], 1)) * 0.22))
+            for n in c_nodes
+        ]
+        hover_texts = [
+            (
+                f"<b>{sub_G.nodes[n]['skill']}</b><br>"
+                f"Skill Domain: {sub_G.nodes[n]['cluster_name']}<br>"
+                f"Postings: {sub_G.nodes[n]['postings']:,}<br>"
+                f"Median Salary (w/ skill): ${sub_G.nodes[n]['median_with']:,.0f}"
+                if pd.notna(sub_G.nodes[n]["median_with"])
+                else f"<b>{sub_G.nodes[n]['skill']}</b><br>Skill Domain: {sub_G.nodes[n]['cluster_name']}<br>Postings: {sub_G.nodes[n]['postings']:,}"
+            )
+            for n in c_nodes
+        ]
+        node_traces.append(
+            go.Scatter(
+                x=xs,
+                y=ys,
+                mode="markers+text",
+                name=cname,
+                text=[sub_G.nodes[n]["skill"] for n in c_nodes],
+                textposition="top center",
+                textfont=dict(size=9, color="#334155"),
+                hovertext=hover_texts,
+                hoverinfo="text",
+                marker=dict(
+                    size=sizes,
+                    color=net_palette.get(cname, "#457B9D"),
+                    line=dict(width=1.2, color="#FFFFFF"),
+                    opacity=0.9,
+                ),
+            )
+        )
+
+    fig_net = go.Figure(data=[edge_trace] + node_traces)
+    fig_net.update_layout(
+        height=470,
+        margin=dict(l=12, r=12, t=16, b=12),
+        paper_bgcolor=CARD_BG,
+        plot_bgcolor=CARD_BG,
+        font=dict(color="#1E293B"),
+        xaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
+        yaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
+        legend_title_text="Skill Domain",
+    )
+    st.plotly_chart(fig_net, width="stretch")
+    st.caption(
+        "Note: This skill network is unaffected by the sidebar filters and reflects overall market co-occurrence, "
+        "whereas the benchmarking and posting charts below are filtered by your sidebar criteria."
+    )
 
 top_bar_l, top_bar_r = st.columns(2)
 with top_bar_l:
