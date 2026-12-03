@@ -229,8 +229,8 @@ def load_assets():
     df = pd.read_parquet("data/dashboard_data.parquet")
 
     is_cloud = os.path.exists("/mount/src")
-    if is_cloud and len(df) > 60_000:
-        df = df.sample(n=60_000, random_state=76).reset_index(drop=True)
+    if is_cloud and len(df) > 30_000:
+        df = df.sample(n=30_000, random_state=76).reset_index(drop=True)
 
     for col in ["title", "skill_content"]:
         if col in df.columns:
