@@ -31,3 +31,17 @@ The raw dataset files (`jobs_cleaned.csv`, `jobs_skills_cleaned.parquet`, and `j
 
 ## Tooling & AI Disclosure
 All analytical design, feature engineering, clustering methodology, and dashboard architecture were designed by the team. Generative AI was used to assist with code refactoring, memory/performance optimization, Streamlit/Plotly UI boilerplate, and repository organization for cloud deployment.
+
+## Run Guide: Data Cleaning and Computational Analysis Pipeline
+### Stage 1: Data Cleaning
+........
+
+### Stage 2: Computational Analysis
+The output(s) from Stage 1 data cleaning are fed into the computational analysis notebook to run through the models. In step 0 of the notebook, set the input data directory (DATA_DIR), the stage 1 output data file names (DATA_PATHS), and the stage 2 output directory (OUT_DIR). The computation notebook is set to run the analysis on either a cpu or Google Colab's T4 GPU. The current uploaded version is set to the CPU, and the saved output visuals/stats are on form CPU. To run the process with T4, comment out the CPU cells in section 3 and uncomment the GPU cells. There are 5 files used for the dashboard stored in the output directory (See above for running dashboard): 
+- `postings.parquet`
+- `posting_skills.parquet`
+- `skills.csv`
+- `skill_edges.csv`
+- `clusters.csv`
+
+The notebook itself contains more detailed information on each section, with checkpoints, to guide a user run
