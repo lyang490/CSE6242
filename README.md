@@ -21,7 +21,7 @@ All pre-computed assets required to run the dashboard—including `data/skills.c
 1. `pip install -r requirements.txt`
 2. `streamlit run app.py`
 
-Local runs use the full dataset, whereas hosted `streamlit.app` browser deployments are capped at 60,000 rows for the posting-level benchmark dataset. If using an environment-based check (such as `STREAMLIT_RUNTIME_ENV=local` or `/mount/src` detection), set your local environment variable before launching `streamlit run app.py` and clear Streamlit cache (`C` or **Clear cache**) after changing row limits.
+Local runs use the full dataset, whereas hosted `streamlit.app` browser deployments are capped at 30,000 rows for the posting-level benchmark dataset. If using an environment-based check (such as `STREAMLIT_RUNTIME_ENV=local` or `/mount/src` detection), set your local environment variable before launching `streamlit run app.py` and clear Streamlit cache (`C` or **Clear cache**) after changing row limits.
 
 ## Re-running the Modeling Pipeline
 The raw dataset files (`jobs_cleaned.csv`, `jobs_skills_cleaned.parquet`, and `jobs_skills_cleaned2.parquet`) are excluded from GitHub due to file size limits.
