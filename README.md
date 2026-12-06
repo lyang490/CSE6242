@@ -26,10 +26,11 @@ The data cleaning and exploratory analysis pipeline is implemented in CODE/explo
 To execute the data cleaning pipeline:
 
 1. Extract team076final.zip, preserving the provided directory structure.
-2. Navigate to the CODE directory and open explore_data.ipynb.
+2. Navigate to the CODE/data-pipeline directory and open explore_data.ipynb.
 3. Run the initial setup cells to install dependencies and import the necessary packages.
-4. Execute the relevant df cells and shared helper functions in order. Skip df2-specific cells and original Google Cloud Storage, Google Drive, and intermediate dataset loading cells. These are retained to document the original two-dataset analysis. Do not use Run All without disabling these cells.
-5.  Export the processed dataset using the notebook’s output step. The processed dataset is exported to CODE/output/jobs_skills_cleaned.parquet, which serves as the input for Stage 2: Computational Analysis.
+4. Load the provided input dataset, boards_comeet.parquet, located in the CODE/data-pipeline directory.
+5. Execute the relevant df cells and shared helper functions in order. Skip df2-specific cells and original Google Cloud Storage, Google Drive, and intermediate dataset loading cells. These are retained to document the original two-dataset analysis. Do not use Run All without disabling these cells.
+6.  Export the processed dataset using the notebook’s output step. The processed dataset is exported to CODE/output/jobs_skills_cleaned.parquet, which serves as the input for Stage 2: Computational Analysis.
 
 The notebook contains additional documentation and intermediate outputs to guide users through each processing step.
 
