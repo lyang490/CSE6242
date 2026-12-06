@@ -31,14 +31,28 @@ The raw dataset files (`jobs_cleaned.csv`, `jobs_skills_cleaned.parquet`, and `j
 
 ## Run Guide: Data Cleaning and Computational Analysis Pipeline
 ### Stage 1: Data Cleaning
-The instructions below explain how to run our data pipeline on the file data-pipeline/comeet.parquet. Our group ran this data pipeline on a larger set of parquet files.
+The data cleaning and exploratory analysis pipeline is implemented in CODE/explore_data.ipynb. A small demonstration dataset (boards_comeet.parquet) is provided in CODE/data/ to demonstrate the pipeline without requiring access to the full dataset that our group ran this data pipeline on (7 total job boards).
 
-1. Run the file `get_data.ipynb` in the `data-pipeline` folder. This will create the file `with_salary.parquet` in the `data-pipeline` folder.
-2. Run the file `explore_data.ipynb` in the `data-pipeline` folder. This will create the file `job_skills_cleaned.parquet` in the `data-pipeline` folder.
-3. Note that this newly created version of `job_skills_cleaned.parquet` is not the full version, as it only has data from one job board rather than the full set of files used by the actual pipeline.
+To execute the data cleaning pipeline:
+
+1. Extract team076final.zip, preserving the provided directory structure.
+2. Navigate to the CODE directory and open explore_data.ipynb.
+3. Run the initial setup cells to install dependencies and import the necessary packages.
+4. Run the notebook sequentially. The input and output directories are configured using relative paths and do not require modification when the provided directory structure is maintained.
+5. The processed dataset is exported to CODE/output/jobs_skills_cleaned.parquet, which serves as the input for Stage 2: Computational Analysis.
+6. The notebook contains additional documentation and intermediate outputs to guide users through each processing step.
+
+The included dataset is intended for demonstration purposes. Results will differ from those presented in the final report, which utilized a substantially larger dataset.
+The original public dataset is available at:
+https://backend.dehnbostele.workers.dev/
 
 ### Stage 2: Computational Analysis
-The output(s) from Stage 1 data cleaning are fed into the computational analysis notebook to run through the models. In step 0 of the notebook, set the input data directory (DATA_DIR), the stage 1 output data file names (DATA_PATHS), and the stage 2 output directory (OUT_DIR). The computation notebook is set to run the analysis on either a cpu or Google Colab's T4 GPU. The current uploaded version is set to the CPU, and the saved output visuals/stats are on form CPU. To run the process with T4, comment out the CPU cells in section 3 and uncomment the GPU cells. There are 5 files used for the dashboard stored in the output directory (See above for running dashboard): 
+The output(s) from Stage 1 data cleaning are fed into the computational analysis notebook to run through the models. 
+1. In step 0 of the notebook, set the input data directory (DATA_DIR), the stage 1 output data file names (DATA_PATHS), and the stage 2 output directory (OUT_DIR).
+2. The computation notebook is set to run the analysis on either a cpu or Google Colab's T4 GPU.
+3. The current uploaded version is set to the CPU, and the saved output visuals/stats are on form CPU.
+4. To run the process with T4, comment out the CPU cells in section 3 and uncomment the GPU cells.
+5. There are 5 files used for the dashboard stored in the output directory (See above for running dashboard): 
 - `postings.parquet`
 - `posting_skills.parquet`
 - `skills.csv`
