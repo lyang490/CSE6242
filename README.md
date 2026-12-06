@@ -1,7 +1,10 @@
 # CSE6242
 CSE6242 DVA Final Project: Analysis of Skills in an Evolving Occupational Landscape
+## Description
+This project investigates occupational skill demand, skill relationships, and associations between skills and advertised compensation using natural language processing, machine learning, and interactive visualization of real-world job postings.
 
-## Architecture
+The package includes a Streamlit dashboard, a data cleaning notebook, computational analysis code, and precomputed dashboard assets. The dashboard supports skill co-occurrence exploration, skill benchmarking, missing-skill salary lift analysis, PCA skill neighborhoods, compensation bands, and weekly posting trends.
+### Architecture
 - `scripts/build_assets.py`: Offline NLP/clustering pipeline (TF-IDF -> PCA -> K-Means) that processes raw job postings and exports pre-computed assets (`dashboard_data.parquet`, `skills_table.csv`, `tfidf_model.joblib`, and `pca_model.joblib`) to `data/` and `models/`.
 - `app.py`: Interactive Streamlit dashboard (`networkx` + Plotly) featuring an interactive skill domain co-occurrence network at the top, followed by skill benchmarking against semantic clusters, missing-skill salary lift analysis, 2D PCA skill neighborhoods, compensation bands, and weekly hiring velocity.
 
