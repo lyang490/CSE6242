@@ -29,9 +29,6 @@ The raw dataset files (`jobs_cleaned.csv`, `jobs_skills_cleaned.parquet`, and `j
 2. Place them in `raw_data/` (`raw_data/jobs_cleaned.csv`, `raw_data/jobs_skills_cleaned.parquet`, and `raw_data/jobs_skills_cleaned2.parquet` — this folder is gitignored).
 3. Run `python scripts/build_assets.py` to regenerate `data/` and `models/` (ensure `data/skills.csv` and `data/skill_edges.csv` remain in `data/` for the network view).
 
-## Tooling & AI Disclosure
-All analytical design, feature engineering, clustering methodology, and dashboard architecture were designed by the team. Generative AI was used to assist with code refactoring, memory/performance optimization, Streamlit/Plotly UI boilerplate, and repository organization for cloud deployment.
-
 ## Run Guide: Data Cleaning and Computational Analysis Pipeline
 ### Stage 1: Data Cleaning
 ........
